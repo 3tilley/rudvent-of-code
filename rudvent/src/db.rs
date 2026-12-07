@@ -1,7 +1,10 @@
 use chrono::{DateTime, Utc};
 use sqlx::FromRow;
 
-use rudvent_lib::http::models::{AdventSolution, AdventSolutionWithMetadata, CodeSource, ExecutionClaim, MachineInfo, SolutionLanguage, User};
+use rudvent_lib::http::models::{
+    AdventSolution, AdventSolutionWithMetadata, CodeSource, ExecutionClaim, MachineInfo,
+    SolutionLanguage, User,
+};
 
 #[derive(Debug, FromRow)]
 pub struct PgAdventSolution {
@@ -30,11 +33,16 @@ pub struct PgAdventSolution {
 impl PgAdventSolution {
     pub fn get_user_details(&self) -> User {
         match self.user_id {
-            2 => User { user_id: 2, user_name: "Bob".to_string() },
-            3 => User { user_id: 3, user_name: "Charlie".to_string() },
-            _ => unimplemented!("No other users supported")
+            2 => User {
+                user_id: 2,
+                user_name: "Bob".to_string(),
+            },
+            3 => User {
+                user_id: 3,
+                user_name: "Charlie".to_string(),
+            },
+            _ => unimplemented!("No other users supported"),
         }
-
     }
 
     pub fn to_advent_solution(&self) -> AdventSolutionWithMetadata {
@@ -48,12 +56,14 @@ impl PgAdventSolution {
         };
         let execution_claim = match &self.claim_wall_time_s {
             None => None,
-            Some(wall_time) => {
-                ExecutionClaim {
-                    wall_time_s: *wall_time,
-                    processors_used: self.claim_processors_used.expect("If wall time is supplied processors must be") as u8
-                }.into()
+            Some(wall_time) => ExecutionClaim {
+                wall_time_s: *wall_time,
+                processors_used: self
+                    .claim_processors_used
+                    .expect("If wall time is supplied processors must be")
+                    as u8,
             }
+            .into(),
         };
         AdventSolutionWithMetadata {
             id: self.id as u64,
@@ -95,15 +105,37 @@ impl From<AdventSolutionWithMetadata> for PgAdventSolution {
             description: value.solution.description,
             solution: value.solution.solution,
             language: value.solution.language.to_string(),
-            claim_wall_time_s: value.solution.execution_claim.as_ref().map(|f| f.wall_time_s),
-            claim_processors_used: value.solution.execution_claim.as_ref().map(|f| f.processors_used as i16),
+            claim_wall_time_s: value
+                .solution
+                .execution_claim
+                .as_ref()
+                .map(|f| f.wall_time_s),
+            claim_processors_used: value
+                .solution
+                .execution_claim
+                .as_ref()
+                .map(|f| f.processors_used as i16),
             machine_os: value.solution.machine_info.os.to_string(),
             machine_arch: value.solution.machine_info.arch.to_string(),
             machine_cpu_name: value.solution.machine_info.cpu_name.to_string(),
             machine_clock_freq_mhz: value.solution.machine_info.clock_freq_mhz.map(|f| f as i16),
-            code_source_repository: value.solution.code_source.as_ref().map(|s| s.repository.clone()),
-            code_source_filename: value.solution.code_source.as_ref().map(|s| s.filename.clone()).flatten(),
-            code_source_commit_id: value.solution.code_source.as_ref().map(|s| s.commit_id.clone()).flatten(),
+            code_source_repository: value
+                .solution
+                .code_source
+                .as_ref()
+                .map(|s| s.repository.clone()),
+            code_source_filename: value
+                .solution
+                .code_source
+                .as_ref()
+                .map(|s| s.filename.clone())
+                .flatten(),
+            code_source_commit_id: value
+                .solution
+                .code_source
+                .as_ref()
+                .map(|s| s.commit_id.clone())
+                .flatten(),
         }
     }
 }
@@ -111,13 +143,13 @@ impl From<AdventSolutionWithMetadata> for PgAdventSolution {
 pub async fn insert_advent(conn: impl sqlx::Executor<'_>, advent: PgAdventSolution) {
     sqlx::query!(
         "insert into solutions (user_id, year, day)
-        values ($1, $2, $3)")
-        .bind(advent.user_id)
-        .bind(advent.year)
-        .bind(advent.day)
-        .execute(&conn)
-        .await
-
+        values ($1, $2, $3)"
+    )
+    .bind(advent.user_id)
+    .bind(advent.year)
+    .bind(advent.day)
+    .execute(&conn)
+    .await
 }
 
 // sqlx tests

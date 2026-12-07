@@ -127,7 +127,7 @@ pub struct CodeSource {
 
 #[cfg(test)]
 mod tests {
-    use crate::http::models::{MachineInfo, SolutionLanguage, OS};
+    use crate::http::models::{MachineInfo, OS, SolutionLanguage};
     use std::str::FromStr;
 
     #[test]

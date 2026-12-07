@@ -1,7 +1,7 @@
+use rudvent::build_router;
 use sea_orm::{DeriveEntityModel, SqlxPostgresConnector};
 use shuttle_axum::ShuttleAxum;
 use shuttle_secrets::SecretStore;
-use rudvent::build_router;
 use sqlx::PgPool;
 // use sea_orm::entity::prelude::*;
 
@@ -15,9 +15,10 @@ use sqlx::PgPool;
 // }
 
 #[shuttle_runtime::main]
-async fn main(#[shuttle_secrets::Secrets] secret_store: SecretStore,
-        #[shuttle_shared_db::Postgres] db: PgPool) -> ShuttleAxum {
-
+async fn main(
+    #[shuttle_secrets::Secrets] secret_store: SecretStore,
+    #[shuttle_shared_db::Postgres] db: PgPool,
+) -> ShuttleAxum {
     // let connector = SqlxPostgresConnector::from_sqlx_postgres_pool(db);
 
     // Get all resources 'the Shuttle way'

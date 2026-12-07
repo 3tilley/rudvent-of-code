@@ -1,9 +1,9 @@
-use crate::cli::app::App;
 use crate::cli::Cli;
+use crate::cli::app::App;
 use crate::printer::Printer;
 use crate::types::SolutionBuilders;
 use clap::Parser;
-use clap_verbosity_flag::{Level};
+use clap_verbosity_flag::Level;
 use std::env;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
@@ -52,15 +52,18 @@ impl AppBuilder {
         let auth_token = {
             self.auth_token.unwrap_or({
                 dotenvy::var("AUTH_TOKEN").unwrap_or({
-                let path = Path::new(
-                    &manifest_dir
-                        .clone()
-                        .expect("If not running from cargo auth-token must be set"),
-                )
+                    let path = Path::new(
+                        &manifest_dir
+                            .clone()
+                            .expect("If not running from cargo auth-token must be set"),
+                    )
                     .join(".env");
-                dotenvy::from_path(&path).expect(&*format!("Failed to load .env file from {:?}", path));
-                dotenvy::var("AUTH_TOKEN").expect("AUTH_TOKEN must be set in .env")})
-        })};
+                    dotenvy::from_path(&path)
+                        .expect(&*format!("Failed to load .env file from {:?}", path));
+                    dotenvy::var("AUTH_TOKEN").expect("AUTH_TOKEN must be set in .env")
+                })
+            })
+        };
         let project_root = manifest_dir.clone().ok().map(|d| PathBuf::from(d));
         App {
             project_root,

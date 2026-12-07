@@ -8,7 +8,7 @@ pub use app_builder::AppBuilder;
 
 use clap::Subcommand;
 use clap::{Args, Parser};
-use color_eyre::eyre::{eyre, Result};
+use color_eyre::eyre::{Result, eyre};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -54,7 +54,7 @@ pub enum Commands {
         #[arg(short, long)]
         overwrite: bool,
         #[arg(short, long)]
-        example: Option<String>
+        example: Option<String>,
     },
     /// Fetch data for a particular day
     Fetch {
@@ -85,6 +85,8 @@ pub enum Commands {
         other_args: Vec<String>,
         #[arg(short, long)]
         no_post: bool,
+        #[arg(short, long)]
+        compare: bool,
     },
 }
 

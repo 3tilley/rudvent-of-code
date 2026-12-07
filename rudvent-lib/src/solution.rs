@@ -1,17 +1,19 @@
 pub mod execution;
 
-use crate::advent_interactions::{ask_bool_input, DayData};
+use crate::advent_interactions::{DayData, ask_bool_input};
 use crate::cli::App;
 use crate::printer::Printer;
+use crate::solution::execution::{
+    ExecutionResult, Monitor, RuntimeMonitor, ThreadExecutionResult, ThreadedExecution,
+};
 use crate::types::Output;
 use chrono::Utc;
 use color_eyre::eyre::eyre;
+use color_eyre::owo_colors::OwoColorize;
+use execution::{DayArguments, Example, Execution, RunParams};
 use std::fmt::Debug;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
-use color_eyre::owo_colors::OwoColorize;
-use execution::{DayArguments, Example, Execution, RunParams};
-use crate::solution::execution::{ExecutionResult, Monitor, RuntimeMonitor, ThreadedExecution, ThreadExecutionResult};
 
 // #[derive(Debug, Clone, Display)]
 // pub enum PostResult {
@@ -33,13 +35,13 @@ pub trait SolutionBuilder {
 }
 
 impl<
-        T: 'static,
-        U: Output + 'static,
-        V: 'static,
-        W: Output + 'static,
-        X: DayArguments + 'static,
-        Z: Monitor + 'static,
-    > SolutionBuilder for StructSolutionBuilder<T, U, V, W, X, Z>
+    T: 'static,
+    U: Output + 'static,
+    V: 'static,
+    W: Output + 'static,
+    X: DayArguments + 'static,
+    Z: Monitor + 'static,
+> SolutionBuilder for StructSolutionBuilder<T, U, V, W, X, Z>
 {
     fn build(&self, app: &App, day: u8, cli_params: Vec<String>) -> Box<dyn Solution> {
         let day_args = RunParams {
@@ -64,6 +66,22 @@ impl<
             day_args,
             day_data,
         })
+    }
+
+    fn build_for_compare(
+        &self,
+        app: &App,
+        day: u8,
+        cli_params: Vec<String>,
+        is_part_1: bool,
+    ) -> Vec<Box<dyn Solution>> {
+        let day_data = DayData::new(
+            app.year,
+            day,
+            false,
+            app.data_directory.clone(),
+            app.auth_token.clone(),
+        );
     }
 }
 
@@ -109,7 +127,15 @@ pub struct StructSolution<T, U, V, W, X, Z> {
 
 // U is is the result of part 1, W is the result of part 2. X is to differentiate between the
 // example and the main run if required
-impl<T:  'static, U: Output + 'static, V: 'static, W: Output + 'static, X: DayArguments + 'static, Z: Monitor + 'static> StructSolution<T, U, V, W, X, Z> {
+impl<
+    T: 'static,
+    U: Output + 'static,
+    V: 'static,
+    W: Output + 'static,
+    X: DayArguments + 'static,
+    Z: Monitor + 'static,
+> StructSolution<T, U, V, W, X, Z>
+{
     // pub fn check_example_1(&mut self) -> ThreadExecutionResult<U, Z> {
     //     self.day_args.set_is_example(true);
     //     let mut stack_info = Arc::new(Mutex::new(RuntimeMonitor::<Z>::new()));
@@ -137,21 +163,38 @@ impl<T:  'static, U: Output + 'static, V: 'static, W: Output + 'static, X: DayAr
 
     pub fn check_example_1(&mut self) -> Box<dyn ExecutionResult> {
         let input = self.day_data.example_1();
-        let mut execution = ThreadedExecution::new(input, self.prepare_part_1, self.calc_part_1, Some(self.example_part_1.clone()), self.day_args.clone());
+        let mut execution = ThreadedExecution::new(
+            input,
+            self.prepare_part_1,
+            self.calc_part_1,
+            Some(self.example_part_1.clone()),
+            self.day_args.clone(),
+        );
         execution.run().join().unwrap()
     }
 
     pub fn check_example_2(&mut self) -> Box<dyn ExecutionResult> {
         let input = self.day_data.example_2();
-        let mut execution = ThreadedExecution::new(input, self.prepare_part_2, self.calc_part_2, Some(self.example_part_2.clone()), self.day_args.clone());
+        let mut execution = ThreadedExecution::new(
+            input,
+            self.prepare_part_2,
+            self.calc_part_2,
+            Some(self.example_part_2.clone()),
+            self.day_args.clone(),
+        );
         execution.run().join().unwrap()
-
     }
     pub fn run_part_1(&mut self) -> ThreadedExecution<T, U, X, Z> {
         self.day_args.set_is_example(false);
         let input = self.day_data.input_1();
 
-        let mut execution = ThreadedExecution::new(input, self.prepare_part_1, self.calc_part_1, None, self.day_args.clone());
+        let mut execution = ThreadedExecution::new(
+            input,
+            self.prepare_part_1,
+            self.calc_part_1,
+            None,
+            self.day_args.clone(),
+        );
 
         execution
     }
@@ -159,7 +202,13 @@ impl<T:  'static, U: Output + 'static, V: 'static, W: Output + 'static, X: DayAr
         self.day_args.set_is_example(false);
         let input = self.day_data.input_2();
 
-        let mut execution = ThreadedExecution::new(input, self.prepare_part_2, self.calc_part_2, None, self.day_args.clone());
+        let mut execution = ThreadedExecution::new(
+            input,
+            self.prepare_part_2,
+            self.calc_part_2,
+            None,
+            self.day_args.clone(),
+        );
 
         execution
     }
@@ -183,10 +232,17 @@ pub trait Solution {
     fn check_example_and_continue(&mut self, printer: &Printer, part_1: bool) -> bool;
 
     fn day_data(&self) -> &DayData;
-
 }
 
-impl<T: 'static, U: Output + 'static, V: 'static, W: Output + 'static, X: DayArguments + 'static, Z: Monitor + 'static> Solution for StructSolution<T, U, V, W, X, Z> {
+impl<
+    T: 'static,
+    U: Output + 'static,
+    V: 'static,
+    W: Output + 'static,
+    X: DayArguments + 'static,
+    Z: Monitor + 'static,
+> Solution for StructSolution<T, U, V, W, X, Z>
+{
     fn run(&mut self, part_1: bool) -> Box<dyn Execution> {
         if part_1 {
             Box::new(self.run_part_1())

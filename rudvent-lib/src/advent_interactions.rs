@@ -1,20 +1,20 @@
 use cached_path::{Cache, CacheBuilder};
-use color_eyre::eyre::{eyre, Result, WrapErr};
 use color_eyre::Report;
-use dialoguer::theme::ColorfulTheme;
+use color_eyre::eyre::{Result, WrapErr, eyre};
 use dialoguer::Confirm;
+use dialoguer::theme::ColorfulTheme;
 use reqwest::blocking::Client;
 use scraper::node::Element;
 use scraper::{Element as OtherElement, ElementRef, Html, Selector};
 use std::convert::TryInto;
-use std::fmt::{format, Debug};
+use std::fmt::{Debug, format};
 use std::hash::BuildHasherDefault;
 use std::path::{Path, PathBuf};
-use std::{env, fs, io};
 use std::str::FromStr;
+use std::{env, fs, io};
 
-use tracing::{debug, info, trace, warn};
 use crate::advent_interactions::PostError::UnknownError;
+use tracing::{debug, info, trace, warn};
 
 // const url template
 const DAY_TEMPLATE: &str = "https://adventofcode.com/{year}/day/{day}";
@@ -55,8 +55,7 @@ impl DayData {
         // It's probably a bit abusive, but I never want to hit the server if I can avoid it
         let ten_years_in_seconds = 10 * 365 * 24 * 60 * 60;
         let client = DayData::make_client_builder(&auth_token).build().unwrap();
-        let cache = CacheBuilder::new()
-            .client_builder(DayData::make_client_builder(&auth_token))
+        let cache = CacheBuilder::with_client_builder(DayData::make_client_builder(&auth_token))
             .dir(data_directory.join("html"))
             .freshness_lifetime(ten_years_in_seconds)
             .build()
@@ -92,11 +91,7 @@ impl DayData {
     pub fn example_2_path(&self) -> PathBuf {
         let ex_1 = self.data_dir.join(format!("day{}_example_1.txt", self.day));
         let ex_2 = self.data_dir.join(format!("day{}_example_2.txt", self.day));
-        if ex_2.exists() {
-            ex_2
-        } else {
-            ex_1
-        }
+        if ex_2.exists() { ex_2 } else { ex_1 }
         // ex_2
     }
 
@@ -254,21 +249,20 @@ impl DayData {
         let html = Html::parse_document(document);
 
         // We'll use the header to select the right article, and from there get to the <p> below that contains the previous answer
-        let header_selector =
-            Selector::parse(&*format!(r#"main article.day-desc"#)).unwrap();
+        let header_selector = Selector::parse(&*format!(r#"main article.day-desc"#)).unwrap();
         let articles = html.select(&header_selector).collect::<Vec<_>>();
         if articles.len() == 1 {
-            info!("Only part 1 is available, that probably means the part 1 answer hasn't been posted");
+            info!(
+                "Only part 1 is available, that probably means the part 1 answer hasn't been posted"
+            );
             Ok(None)
         } else if articles.len() == 2 {
-            let article_index = if part_1 {0} else {1};
+            let article_index = if part_1 { 0 } else { 1 };
             let puzzle_answer_p = articles[article_index].next_sibling_element().unwrap();
-            if puzzle_answer_p
-                .html()
-                .contains("Your puzzle answer was")
-            {
+            if puzzle_answer_p.html().contains("Your puzzle answer was") {
                 let ans = puzzle_answer_p
-                    .select(&Selector::parse("code").unwrap()).next()
+                    .select(&Selector::parse("code").unwrap())
+                    .next()
                     .expect("This should be a <code> block, not found")
                     .inner_html();
                 Ok(Some(ans))
@@ -342,12 +336,15 @@ pub(crate) fn process_answer(post_result: String) -> std::result::Result<String,
         Err(PostError::TooLow)
     } else if first_p.inner_html().contains("your answer is too high") {
         Err(PostError::TooHigh)
-    } else if first_p.inner_html().contains("Because you have guess incorrectly"){
+    } else if first_p
+        .inner_html()
+        .contains("Because you have guess incorrectly")
+    {
         // The wrong answer has been posted too many times.
         let wait_string = "on this puzzle, please wait ";
         let index_of_wait = first_p.inner_html().find(wait_string);
         let offset = index_of_wait.unwrap() + wait_string.len();
-        let wait_block = &first_p.inner_html()[offset..offset+10];
+        let wait_block = &first_p.inner_html()[offset..offset + 10];
         debug!("Wait_block: {}", wait_block);
         let mut words_iter = wait_block.split_whitespace();
         let wait_amount = words_iter.next().unwrap();
@@ -355,7 +352,9 @@ pub(crate) fn process_answer(post_result: String) -> std::result::Result<String,
         let wait_unit = words_iter.next().unwrap();
         info!("Wait_unit: {}", wait_amount);
         if wait_unit == "minutes" {
-            Err(PostError::TooManyAttempts(usize::from_str(wait_amount).unwrap()))
+            Err(PostError::TooManyAttempts(
+                usize::from_str(wait_amount).unwrap(),
+            ))
         } else {
             Err(UnknownError(first_p.inner_html()))
         }

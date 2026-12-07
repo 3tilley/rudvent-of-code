@@ -26,7 +26,11 @@ pub struct App {
 impl App {
     pub fn run(&self) -> Result<()> {
         match &self.cli.sub_cmd {
-            Commands::New { day, overwrite, example } => {
+            Commands::New {
+                day,
+                overwrite,
+                example,
+            } => {
                 let instructions = NewInstructions {
                     day: *day,
                     overwrite: *overwrite,
@@ -59,7 +63,10 @@ impl App {
                     self.auth_token.clone(),
                 );
                 if *all_html {
-                    Ok(println!("{}", day_data.html(part.is_part_1(), true, false)?))
+                    Ok(println!(
+                        "{}",
+                        day_data.html(part.is_part_1(), true, false)?
+                    ))
                 } else {
                     let html = day_data.html(part.is_part_2(), false, false)?;
                     let pretty = html2text::from_read(html.as_bytes(), 80);
@@ -72,6 +79,7 @@ impl App {
                 part,
                 other_args,
                 no_post,
+                compare,
             } => {
                 let mut instructions = SolveInstructions {
                     day: *day,
@@ -82,7 +90,11 @@ impl App {
                     app: self,
                     no_post: *no_post,
                 };
-                instructions.execute()?;
+                if *compare {
+                    instructions.compare_multiple_solutions()?;
+                } else {
+                    instructions.execute()?;
+                }
                 Ok(())
             }
         }

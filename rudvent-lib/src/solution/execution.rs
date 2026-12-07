@@ -1,20 +1,19 @@
+use crate::printer::Printer;
+use crate::types::Output;
+use crate::utils::{unitless_formatter, unitless_formatter_i};
 use chrono::{DateTime, Duration, Utc};
-use std::fmt::Debug;
+use chrono_humanize::{Accuracy, HumanTime, Tense};
+use clap::{Parser, ValueEnum};
+use color_eyre::Result;
+use color_eyre::eyre::eyre;
+use std::fmt::{Debug, Display};
+use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::thread::JoinHandle;
 use std::time::Instant;
-use chrono_humanize::{Accuracy, HumanTime, Tense};
-use clap::Parser;
-use color_eyre::eyre::eyre;
-use crate::printer::Printer;
-use crate::types::Output;
-use color_eyre::Result;
-use crate::utils::{unitless_formatter, unitless_formatter_i};
 
-pub trait Monitor: Default + Clone + Debug + Send + Sync {
-
-}
+pub trait Monitor: Default + Clone + Debug + Send + Sync {}
 
 #[derive(Default, Clone, Debug)]
 pub struct RuntimeMonitor<T> {
@@ -36,20 +35,35 @@ impl<T: Monitor> RuntimeMonitor<T> {
         if (self.total_progress != 0) {
             let percentage = 100.0 * (self.current_progress as f32) / (self.total_progress as f32);
 
-            format!("\n{}% complete. {} iterations / {}. {} cycles per second", percentage, unitless_formatter(self.current_progress as u64), unitless_formatter(self.total_progress as u64), unitless_formatter_i((self.current_progress as f32) * 1_000_000.0  / (elapsed.num_microseconds().unwrap() as f32)))
+            format!(
+                "\n{}% complete. {} iterations / {}. {} cycles per second",
+                percentage,
+                unitless_formatter(self.current_progress as u64),
+                unitless_formatter(self.total_progress as u64),
+                unitless_formatter_i(
+                    (self.current_progress as f32) * 1_000_000.0
+                        / (elapsed.num_microseconds().unwrap() as f32)
+                )
+            )
         } else if self.current_progress != 0 {
-            format!("\n{} iterations. {} cycles per second", unitless_formatter(self.current_progress as u64), unitless_formatter_i((self.current_progress as f32) * 1_000_000.0  / (elapsed.num_microseconds().unwrap() as f32)))
-        } else { "".to_string() }
+            format!(
+                "\n{} iterations. {} cycles per second",
+                unitless_formatter(self.current_progress as u64),
+                unitless_formatter_i(
+                    (self.current_progress as f32) * 1_000_000.0
+                        / (elapsed.num_microseconds().unwrap() as f32)
+                )
+            )
+        } else {
+            "".to_string()
+        }
     }
 
-    pub fn show_progress(printer: &Printer) {
-
-    }
+    pub fn show_progress(printer: &Printer) {}
 
     pub fn new_arc() -> Arc<Mutex<RuntimeMonitor<T>>> {
         Arc::new(Mutex::new(RuntimeMonitor::new()))
     }
-
 }
 
 #[derive(Default, Clone, Debug)]
@@ -95,7 +109,12 @@ pub struct ThreadExecutionResult<T: Output, V> {
 }
 
 impl<T: Output, V> ThreadExecutionResult<T, V> {
-    pub fn new(result: Result<T>, runtime_monitor: Arc<Mutex<RuntimeMonitor<V>>>, calculation_duration: Duration, total_duration: Duration) -> Self {
+    pub fn new(
+        result: Result<T>,
+        runtime_monitor: Arc<Mutex<RuntimeMonitor<V>>>,
+        calculation_duration: Duration,
+        total_duration: Duration,
+    ) -> Self {
         ThreadExecutionResult {
             result,
             runtime_monitor,
@@ -105,10 +124,16 @@ impl<T: Output, V> ThreadExecutionResult<T, V> {
     }
 }
 
+#[derive(Copy, Clone, Debug)]
+pub struct RuntimeInfo {
+    pub calculation_duration: Duration,
+    pub total_duration: Duration,
+}
+
 pub trait ExecutionResult: Send {
     fn show_info(&self, printer: &Printer);
     fn result(&self) -> Result<String>;
-
+    fn runtime_info(&self) -> RuntimeInfo;
 }
 
 pub trait Execution {
@@ -123,7 +148,11 @@ impl<T: Output, V: Monitor> ExecutionResult for ThreadExecutionResult<T, V> {
             / (self.total_duration.num_nanoseconds().unwrap() as f32);
         let hc = HumanTime::from(self.calculation_duration);
         let tc = HumanTime::from(self.total_duration);
-        let cycles = self.runtime_monitor.lock().unwrap().cycles(self.calculation_duration);
+        let cycles = self
+            .runtime_monitor
+            .lock()
+            .unwrap()
+            .cycles(self.calculation_duration);
         printer.print_or_info(&*format!(
             "Completed part in {}.  Calculation time: {} ({:.1}%)\n{}",
             tc.to_text_en(Accuracy::Precise, Tense::Present),
@@ -133,13 +162,19 @@ impl<T: Output, V: Monitor> ExecutionResult for ThreadExecutionResult<T, V> {
         ));
     }
 
-    fn result(&self) -> Result<String> {
-        match &self.result {
-            Ok(r) => Ok(format!("{}", r.clone())),
-            Err(e) => Err(eyre!(e.to_string()))
+    fn runtime_info(&self) -> RuntimeInfo {
+        RuntimeInfo {
+            calculation_duration: self.calculation_duration,
+            total_duration: self.total_duration,
         }
     }
 
+    fn result(&self) -> Result<String> {
+        match &self.result {
+            Ok(r) => Ok(format!("{}", r.clone())),
+            Err(e) => Err(eyre!(e.to_string())),
+        }
+    }
 }
 
 pub struct ThreadedExecution<T, U: Output, X, Z> {
@@ -157,18 +192,18 @@ pub struct ThreadedExecution<T, U: Output, X, Z> {
     example_check: Option<Example<U>>,
 }
 
-impl<T: 'static, U: Output + 'static, X: DayArguments + 'static, Z: Monitor + 'static> Execution for ThreadedExecution<T, U, X, Z> {
+impl<T: 'static, U: Output + 'static, X: DayArguments + 'static, Z: Monitor + 'static> Execution
+    for ThreadedExecution<T, U, X, Z>
+{
     fn show_progress(&self) -> String {
         match self.run_start {
             None => format!("Execution not started"),
             Some(start_time) => {
-
                 let elapsed = chrono::Duration::from_std(start_time.elapsed()).unwrap();
                 let cycles = self.runtime_monitor.lock().unwrap().cycles(elapsed);
                 format!("Elapsed: {}{}", HumanTime::from(elapsed), cycles)
             }
         }
-
     }
 
     fn get_current_total_iterations(&self) -> (usize, usize) {
@@ -181,8 +216,16 @@ impl<T: 'static, U: Output + 'static, X: DayArguments + 'static, Z: Monitor + 's
     }
 }
 
-impl<T: 'static, U: Output + 'static, X: DayArguments + 'static, Z: Monitor + 'static> ThreadedExecution<T, U, X, Z> {
-    pub fn new(input: String, prep_function: fn(String) -> T, run_function: fn(T, &RunParams<X>, Arc<Mutex<RuntimeMonitor<Z>>>) -> U, example_check: Option<Example<U>>, run_params: RunParams<X>) -> Self {
+impl<T: 'static, U: Output + 'static, X: DayArguments + 'static, Z: Monitor + 'static>
+    ThreadedExecution<T, U, X, Z>
+{
+    pub fn new(
+        input: String,
+        prep_function: fn(String) -> T,
+        run_function: fn(T, &RunParams<X>, Arc<Mutex<RuntimeMonitor<Z>>>) -> U,
+        example_check: Option<Example<U>>,
+        run_params: RunParams<X>,
+    ) -> Self {
         Self {
             is_complete: false,
             run_start: None,
@@ -217,7 +260,11 @@ impl<T: 'static, U: Output + 'static, X: DayArguments + 'static, Z: Monitor + 's
                     if example.compare(&result) {
                         Ok(result)
                     } else if example.is_default() {
-                        Err(eyre!("Example didn't match (got {}), but example == {} which looks like a default. Did you update EXAMPLE_ANS?", result, example.to_string()))
+                        Err(eyre!(
+                            "Example didn't match (got {}), but example == {} which looks like a default. Did you update EXAMPLE_ANS?",
+                            result,
+                            example.to_string()
+                        ))
                     } else {
                         Err(eyre!(
                             "Example failed. Expected: {}, got: {}",
@@ -227,7 +274,7 @@ impl<T: 'static, U: Output + 'static, X: DayArguments + 'static, Z: Monitor + 's
                     }
                 }
             };
-            Box::new(ThreadExecutionResult{
+            Box::new(ThreadExecutionResult {
                 result: res,
                 runtime_monitor: monitor,
                 calculation_duration,
@@ -244,9 +291,11 @@ impl<T: 'static, U: Output + 'static, X: DayArguments + 'static, Z: Monitor + 's
 //     fn from_cli_params(cli_params: Vec<String>) -> Self;
 // }
 //
-pub trait DayArguments: Clone + Debug + Default + Parser + Send {}
+pub trait DayArguments: Clone + Debug + Default + Parser + Send + Sync {
+    //fn generate_options(part_1: bool) -> Vec<RunParams<T>>;
+}
 
-impl<T> DayArguments for T where T: Clone + Debug + Default + Parser + Send {}
+impl<U> DayArguments for U where U: Clone + Debug + Default + Parser + Send + Sync {}
 
 #[derive(Default, Debug, Clone)]
 pub struct RunParams<T> {
@@ -259,9 +308,48 @@ impl<T> RunParams<T> {
         self.is_example = is_example
     }
 
+    pub fn generate_options(part_1: bool) -> Vec<RunParams<T>> {
+        T::options()
+    }
+}
+
+/// This trait allows solutions to provide different alternatives for how to calculate the answer
+/// and for the runner to iterate through them to show the differences (e.g. in performance)
+pub trait VersionEnum: Clone + Debug + Display + Default + Send + Sync + ValueEnum {}
+impl<T> VersionEnum for T where T: Clone + Debug + Display + Default + Send + Sync + ValueEnum {}
+
+pub trait VersionedUserParams<Part1Enum, Part2Enum> {}
+
+#[derive(Clone, Debug, Default, Parser)]
+pub struct FooVersionUserParams<Part1Enum: VersionEnum + 'static, Part2Enum: VersionEnum + 'static>
+{
+    #[arg(long, value_enum, default_value_t)]
+    part_1_versions: Part1Enum,
+    #[arg(long, value_enum, default_value_t)]
+    part_2_versions: Part2Enum,
+    //#[clap(skip)]
+    //config: EmptyEnum,
 }
 
 #[derive(Parser, Clone, Debug, Default)]
-pub struct EmptyUserParams {
+pub struct EmptyUserParams {}
 
+impl FromStr for EmptyUserParams {
+    type Err = ();
+
+    fn from_str(s: &str) -> std::prelude::v1::Result<Self, Self::Err> {
+        todo!()
+    }
+}
+
+#[derive(Clone, Debug, Default, ValueEnum)]
+pub enum EmptyEnum {
+    #[default]
+    None,
+}
+
+impl Display for EmptyEnum {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "")
+    }
 }

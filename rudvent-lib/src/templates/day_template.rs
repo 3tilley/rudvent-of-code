@@ -1,6 +1,8 @@
-use std::sync::{Arc, Mutex};
+use crate::solution::execution::{
+    EmptyUserMonitor, EmptyUserParams, Example, RunParams, RuntimeMonitor,
+};
 use crate::solution::{SolutionBuilder, StructSolutionBuilder};
-use crate::solution::execution::{EmptyUserMonitor, EmptyUserParams, Example, RunParams, RuntimeMonitor};
+use std::sync::{Arc, Mutex};
 
 // Update these types to reflect the types you want to use to solve the problems. These
 // can be simple types (u64), integers, or your own types

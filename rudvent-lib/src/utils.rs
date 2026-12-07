@@ -1,6 +1,6 @@
 use chrono::{DateTime, FixedOffset, TimeZone, Utc};
+use humansize::{DECIMAL, FormatSizeOptions, ToF64, Unsigned, make_format, make_format_i};
 use std::path::{Component, Path, PathBuf};
-use humansize::{DECIMAL, FormatSizeOptions, make_format, make_format_i, ToF64, Unsigned};
 
 pub fn title_case(s: &str) -> String {
     s.split_whitespace()

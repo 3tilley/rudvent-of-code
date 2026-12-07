@@ -1,7 +1,7 @@
-use tracing::{debug, info};
+use crate::cli::App;
 use color_eyre::eyre::eyre;
 use std::path::Path;
-use crate::cli::App;
+use tracing::{debug, info};
 
 static DAY_TEMPLATE: &str = include_str!("../templates/day_template.rs");
 static DAY_MOD_TEMPLATE: &str = include_str!("../templates/mod_template.rs");
@@ -45,15 +45,19 @@ impl NewInstructions<'_> {
         let mod_file = self.app.days_directory.join("mod.rs");
         if !mod_file.exists() {
             info!("mod.rs doesn't exist, creating");
-            let replaced_template = DAY_MOD_TEMPLATE.lines().filter_map(|line| {
-                if line.contains("crate::templates") {
-                    None
-                } else if line.contains("use crate") {
-                    Some(line.replace("use crate", "use rudvent_lib"))
-                } else {
-                    Some(line.to_string())
-                }
-            }).collect::<Vec<_>>().join("\n");
+            let replaced_template = DAY_MOD_TEMPLATE
+                .lines()
+                .filter_map(|line| {
+                    if line.contains("crate::templates") {
+                        None
+                    } else if line.contains("use crate") {
+                        Some(line.replace("use crate", "use rudvent_lib"))
+                    } else {
+                        Some(line.to_string())
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
             fs_err::write(&mod_file, replaced_template).expect("Unable to create mod.rs");
         }
         let mut mod_file_contents = fs_err::read_to_string(&mod_file)?;
@@ -113,21 +117,35 @@ impl NewInstructions<'_> {
                 self.day
             ));
         } else if changes > 2 {
-            return Err(eyre!("Too many matching lines found in mod.rs, this probably means there has been an error"));
+            return Err(eyre!(
+                "Too many matching lines found in mod.rs, this probably means there has been an error"
+            ));
         }
         fs_err::write(mod_file, new_lines.join("\n"))?;
         self.app.printer.success(&format!(
             "Created template for day {} in {}",
             self.day,
-            self.app.project_root.clone().map(|d| pathdiff::diff_paths(&day_file, d).unwrap()).unwrap_or(day_file).to_string_lossy(),
+            self.app
+                .project_root
+                .clone()
+                .map(|d| pathdiff::diff_paths(&day_file, d).unwrap())
+                .unwrap_or(day_file)
+                .to_string_lossy(),
         ));
         Ok(())
     }
 
-    fn create_and_replace(&self, target_path: &Path, template_contents: &str) -> color_eyre::Result<()> {
+    fn create_and_replace(
+        &self,
+        target_path: &Path,
+        template_contents: &str,
+    ) -> color_eyre::Result<()> {
         let mut updated = template_contents.replace("use crate::", "use rudvent_lib::");
         if let Some(example) = &self.example {
-            updated = updated.replace("const EXAMPLE_1_ANS: OutputPart1 = 0;", &format!("const EXAMPLE_1_ANS: OutputPart1 = {};", example));
+            updated = updated.replace(
+                "const EXAMPLE_1_ANS: OutputPart1 = 0;",
+                &format!("const EXAMPLE_1_ANS: OutputPart1 = {};", example),
+            );
         }
         fs_err::write(&target_path, updated)?;
         Ok(())

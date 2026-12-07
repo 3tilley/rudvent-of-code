@@ -1,8 +1,8 @@
 mod db;
 
-use axum::{extract::State, routing::get, Router, Json};
 use axum::extract::Path;
 use axum::response::IntoResponse;
+use axum::{extract::State, routing::get, Json, Router};
 use rudvent_lib::http::models::get_solutions;
 
 async fn hello_world() -> &'static str {
@@ -30,9 +30,7 @@ async fn solutions() -> impl IntoResponse {
 // async fn submit_solution(Json<>)
 
 pub fn build_router(name: String) -> Router {
-    let state = MyAxumState {
-        name: name,
-    };
+    let state = MyAxumState { name: name };
 
     Router::new()
         .route("/", get(hello_world))
