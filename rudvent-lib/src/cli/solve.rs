@@ -29,9 +29,9 @@ pub struct SolveInstructions<'a> {
 }
 
 impl SolveInstructions<'_> {
-    fn prep_solution(&self) -> color_eyre::Result<Box<dyn Solution>> {
+    fn prep_solution(&self) -> color_eyre::Result<Box<dyn SolutionBuilder>> {
         let builder = self.solutions.get((self.day - 1) as usize);
-        let mut solution: Box<dyn Solution> = match builder {
+        let mut solution: Box<dyn SolutionBuilder> = match builder {
             None => {
                 return Err(eyre!(
                     "No solution found for day {}, this probably means there is an error in {}/mod.rs",
@@ -59,7 +59,7 @@ impl SolveInstructions<'_> {
                         }
                     }
                 }
-                Some(builder) => builder().build(self.app, self.day, self.other_args.clone()),
+                Some(builder) => builder(),
             },
         };
         Ok(solution)
@@ -75,7 +75,8 @@ impl SolveInstructions<'_> {
                 "No solutions available, have you commented and uncommented the correct lines in main.rs?"
             ));
         }
-        let mut solution = self.prep_solution()?;
+        let solution_builder = self.prep_solution()?;
+        let mut solution = solution_builder.build(self.app, self.day, self.other_args.clone());
         solution.day_data().is_data_available(self.part_1)?;
         if self.example {
             self.app
@@ -106,7 +107,9 @@ impl SolveInstructions<'_> {
         let mut ex = solution.run(self.part_1);
         let ex_handle = ex.run();
         let mut stdout = stdout();
-        stdout.execute(Clear(ClearType::All));
+        if print_progress {
+            stdout.execute(Clear(ClearType::All));
+        }
         // stdout.execute(ScrollUp(10));
         while !ex_handle.is_finished() {
             // execute!(stdout(), SavePosition, Print(ex.show_progress()), RestorePosition);
@@ -129,14 +132,23 @@ impl SolveInstructions<'_> {
     pub fn compare_multiple_solutions(&self) -> color_eyre::Result<()> {
         let mut solutions = BTreeMap::new();
         let mut previous_answer = None;
-        for i in 0..2 {
-            let mut solution = self.prep_solution()?;
-            solution.day_
+        let mut solution_builder = self.prep_solution()?;
+        let _solutions = solution_builder.build_for_compare(
+            self.app,
+            self.day,
+            self.other_args.clone(),
+            self.part_1,
+            self.example,
+        );
+        if _solutions.len() == 1 {
+            return Err(eyre!("Nothing to compare, there is only one solution"));
+        }
+        for (name, mut sol) in _solutions.into_iter() {
             if previous_answer.is_none() {
-                previous_answer = solution.day_data().check_for_posting(self.part_1)?;
+                previous_answer = sol.day_data().check_for_posting(self.part_1)?;
             }
-            let result = self.solve_single_solution(&mut solution, false)?;
-            solutions.insert(i.to_string(), result);
+            let result = self.solve_single_solution(&mut sol, false)?;
+            solutions.insert(name, result);
         }
 
         let answers: Vec<String> = solutions.iter().map(|kv| kv.1.result().unwrap()).collect();
@@ -146,8 +158,8 @@ impl SolveInstructions<'_> {
         };
         if all_same {
             self.app.printer.print_or_info("All answers match!");
-            if let Some(prev) = previous_answer {
-                if answers[0] == prev {
+            if let Some(prev) = &previous_answer {
+                if &answers[0] == prev {
                     self.app
                         .printer
                         .success("All answers match previous submission");
@@ -168,8 +180,20 @@ impl SolveInstructions<'_> {
             self.app.printer.print_or_info(&format!("{}", name));
             let human_total = HumanTime::from(res.runtime_info().total_duration);
             let human_calculation = HumanTime::from(res.runtime_info().calculation_duration);
+            let tick = {
+                if let Some(ref prev) = previous_answer {
+                    if prev == &res.result().unwrap() {
+                        "✅ "
+                    } else {
+                        "❌ "
+                    }
+                } else {
+                    ""
+                }
+            };
             self.app.printer.print_or_info(&format!(
-                "\tCalculation: {}",
+                "\t{}Calculation: {}",
+                tick,
                 human_calculation.to_text_en(
                     chrono_humanize::Accuracy::Precise,
                     chrono_humanize::Tense::Present

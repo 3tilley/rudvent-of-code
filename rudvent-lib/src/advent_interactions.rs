@@ -34,6 +34,7 @@ pub enum PostError {
     UnknownError(String),
 }
 
+#[derive(Clone)]
 pub struct DayData {
     year: u16,
     day: u8,

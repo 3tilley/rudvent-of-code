@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en-us">
+<head>
+<meta charset="utf-8"/>
+<title>Day 3 - Advent of Code 2026</title>
+<link rel="stylesheet" type="text/css" href="/static/style.css?32"/>
+<link rel="stylesheet alternate" type="text/css" href="/static/highcontrast.css?2" title="High Contrast"/>
+<link rel="shortcut icon" href="/favicon.png"/>
+<script>window.addEventListener('click', function(e,s,r){if(e.target.nodeName==='CODE'&&e.detail===3){s=window.getSelection();s.removeAllRanges();r=document.createRange();r.selectNodeContents(e.target);s.addRange(r);}});</script>
+</head><!--
+
+
+
+
+Oh, hello!  Funny seeing you here.
+
+I appreciate your enthusiasm, but you aren't going to find much down here.
+There certainly aren't clues to any of the puzzles.  The best surprises don't
+even appear in the source until you unlock them for real.
+
+Please be careful with automated requests; I'm not a massive company, and I can
+only take so much traffic.  Please be considerate so that everyone gets to play.
+
+If you're curious about how Advent of Code works, it's running on some custom
+Perl code. Other than a few integrations (auth, analytics, social media), I
+built the whole thing myself, including the design, animations, prose, and all
+of the puzzles.
+
+The puzzles are most of the work; preparing a new calendar and a new set of
+puzzles takes all of my free time for months every year. A lot of effort went
+into building this thing - I hope you're enjoying playing it as much as I
+enjoyed making it for you!
+
+If you'd like to hang out, I'm @was.tl on Bluesky and @ericwastl@hachyderm.io
+on Mastodon.
+
+- Eric Wastl
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+-->
+<body>
+<header><div><h1 class="title-global"><a href="/">Advent of Code</a></h1><nav><ul><li><a href="/2026/about">[About]</a></li><li><a href="/2026/events">[Events]</a></li><li><a href="/2026/shop">[Shop]</a></li><li><a href="/2026/settings">[Settings]</a></li><li><a href="/2026/auth/logout">[Log Out]</a></li></ul></nav><div class="user">3tilley <span class="star-count">5*</span></div></div><div><h1 class="title-event">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="title-event-wrap">λy.</span><a href="/2026">2026</a><span class="title-event-wrap"></span></h1><nav><ul><li><a href="/2026">[Calendar]</a></li><li><a href="/2026/support">[AoC++]</a></li><li><a href="/2026/sponsors">[Sponsors]</a></li><li><a href="/2026/leaderboard/private">[Leaderboards]</a></li><li><a href="/2026/stats">[Stats]</a></li></ul></nav></div></header>
+
+<div id="sidebar">
+<div id="sponsor"><div class="quiet">Our <a href="/2026/sponsors">sponsors</a> help make Advent of Code possible:</div><div class="sponsor"><a href="/2026/sponsors/redirect?url=https%3A%2F%2Fwww%2Eoptiver%2Ecom%2Fadvent%2Dof%2Dcode%2F%3Futm%5Fsource%3Dadventofcode%26utm%5Fmedium%3Dsponsor%26utm%5Fcampaign%3Daoc2026%26utm%5Fcontent%3Dtalent%23signupform" target="_blank" onclick="if(ga)ga('send','event','sponsor','sidebar',this.href);" rel="noopener">Optiver</a> - Markets never stand still, and neither do our solutions. Our engineers build and refine the systems behind 10M+ trades a day. Finished today&apos;s challenge? Find your next one here.</div></div>
+</div><!--/sidebar-->
+
+<main>
+<article class="day-desc"><h2>--- Day 3: Foggy Forest ---</h2><p>The train comes to a stop in a large, misty forest. The Elves are here for <em>petrichor</em>, and they need the highest quality petrichor possible. The best petrichor comes from natural forests, but the Elves are having trouble remembering whether this part of the forest is <a href="https://en.wikipedia.org/wiki/Old-growth_forest" target="_blank">natural</a> or <a href="https://en.wikipedia.org/wiki/Tree_plantation" target="_blank">artificial</a>.</p>
+<p>The local <a href="https://en.wikipedia.org/wiki/Afforestation" target="_blank">afforestation</a> protocols call for trees in artificial forests to be somewhat evenly spaced, causing them to sometimes appear in predictable arrangements. Even if the forest has been left unattended for a while, these predictable arrangements can sometimes still be detected.</p>
+<p>That's where you come in. The Elves hand you a map of all of the trees in the area (your puzzle input).</p>
+<p>The map is a grid where each position either contains a tree (<code>#</code>) or just ground (<code>.</code>). Your job is to count the number of times that four trees occur exactly at the four corners of a grid-aligned <a href="https://en.wikipedia.org/wiki/Square" target="_blank">square</a>.</p>
+<p>For example, each of these small maps contains one square:</p>
+<pre><code>#...#
+.....
+.....
+.....
+#...#
+</code></pre>
+<pre><code>.#..#
+.....
+.....
+.#..#
+.....
+</code></pre>
+<pre><code>.....
+.....
+.##..
+.##..
+.....
+</code></pre>
+<pre><code>#.###
+.<em>#</em>#.<em>#</em>
+##.##
+.#.#.
+.<em>#</em>#.<em>#</em>
+</code></pre>
+<p>These maps each contain two squares:</p>
+<pre><code>#..#
+.##.
+.##.
+#..#
+</code></pre>
+<pre><code>#...#
+.....
+..#.#
+.....
+#.#.#
+</code></pre>
+<pre><code>#...#..
+.......
+..#...#
+.......
+#...#..
+.......
+..#...#
+</code></pre>
+<pre><code>.##..
+.##.#
+.....
+#.##.
+..##.
+</code></pre>
+<p>This map contains <code><em>5</em></code> squares (four small and one large):</p>
+<pre><code>#.#.#
+.....
+#.#.#
+.....
+#.#.#
+</code></pre>
+<p>This map contains <code><em>30</em></code> squares:</p>
+<pre><code>#####
+#####
+#####
+#####
+#####
+</code></pre>
+<p>Analyze your map of all the trees in the area. <em>How many squares does the map contain?</em></p>
+</article>
+<p>Your puzzle answer was <code>394</code>.</p><p class="day-success">The first half of this puzzle is complete! It provides one gold star: *</p>
+<article class="day-desc"><h2 id="part2">--- Part Two ---</h2><p>As you're finishing your analysis, one of the Elves points out that the local afforestation protocols don't actually require that the trees be planted in a grid-aligned way. The resulting squares might be <em>rotated</em>!</p>
+<p>Your job is once again to count squares, but now, you'll need to include squares at any rotation. For example, these maps each contain one square:</p>
+<pre><code>#...#
+.....
+.....
+.....
+#...#
+</code></pre>
+<pre><code>.#...
+....#
+.....
+#....
+...#.
+</code></pre>
+<pre><code>..#..
+.....
+#...#
+.....
+..#..
+</code></pre>
+<pre><code>....#..
+.......
+#......
+.......
+......#
+.......
+..#....
+</code></pre>
+<p>These maps each contain <code><em>6</em></code> squares (four small squares, a <span title="What do you call a psychic Dwarf who has escaped from prison? A small medium at large!">medium</span> square, and a large square):</p>
+<pre><code>#..#..#
+.......
+.......
+#..#..#
+.......
+.......
+#..#..#
+</code></pre>
+<pre><code>..#....
+....#..
+.#....#
+...#...
+#....#.
+..#....
+....#..
+</code></pre>
+<p>This map contains <code><em>5</em></code> squares:</p>
+<pre><code>#.###
+.##.#
+##.##
+.#.#.
+.##.#
+</code></pre>
+<p>This map contains <code><em>196</em></code> squares:</p>
+<pre><code>#######
+#######
+#######
+#######
+#######
+#######
+#######
+</code></pre>
+<p>Analyze your map again. Allowing for rotated squares, <em>how many squares does the map contain?</em></p>
+</article>
+<form method="post" action="3/answer"><input type="hidden" name="level" value="2"/><p>Answer: <input type="text" name="answer" autocomplete="off"/> <input type="submit" value="[Submit]"/></p></form>
+<p>Although it hasn't changed, you can still <a href="3/input" target="_blank">get your puzzle input</a>.</p>
+<p>You can also <span class="share">[Share<span class="share-content">on
+  <a href="https://bsky.app/intent/compose?text=I%27ve+completed+Part+One+of+%22Foggy+Forest%22+%2D+Day+3+%2D+Advent+of+Code+2026+%23AdventOfCode+https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F3" target="_blank">Bluesky</a>
+  <a href="https://twitter.com/intent/tweet?text=I%27ve+completed+Part+One+of+%22Foggy+Forest%22+%2D+Day+3+%2D+Advent+of+Code+2026&amp;url=https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F3&amp;related=ericwastl&amp;hashtags=AdventOfCode" target="_blank">Twitter</a>
+  <a href="javascript:void(0);" onclick="var ms; try{ms=localStorage.getItem('mastodon.server')}finally{} if(typeof ms!=='string')ms=''; ms=prompt('Mastodon Server?',ms); if(typeof ms==='string' && ms.length){this.href='https://'+ms+'/share?text=I%27ve+completed+Part+One+of+%22Foggy+Forest%22+%2D+Day+3+%2D+Advent+of+Code+2026+%23AdventOfCode+https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F3';try{localStorage.setItem('mastodon.server',ms);}finally{}}else{return false;}" target="_blank">Mastodon</a
+></span>]</span> this puzzle.</p>
+</main>
+
+<!-- ga -->
+<script>
+(function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
+(i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
+m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
+})(window,document,'script','//www.google-analytics.com/analytics.js','ga');
+ga('create', 'UA-69522494-1', 'auto');
+ga('set', 'anonymizeIp', true);
+ga('send', 'pageview');
+</script>
+<!-- /ga -->
+</body>
+</html>

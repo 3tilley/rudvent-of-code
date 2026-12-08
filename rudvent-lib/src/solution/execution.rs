@@ -6,6 +6,7 @@ use chrono_humanize::{Accuracy, HumanTime, Tense};
 use clap::{Parser, ValueEnum};
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
+use std::collections::BTreeMap;
 use std::fmt::{Debug, Display};
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
@@ -177,7 +178,7 @@ impl<T: Output, V: Monitor> ExecutionResult for ThreadExecutionResult<T, V> {
     }
 }
 
-pub struct ThreadedExecution<T, U: Output, X, Z> {
+pub struct ThreadedExecution<T, U: Output, X: VersionableConfig, Z> {
     // pub result: Result<T>,
     // pub preparation_start: DateTime<Utc>,
     is_complete: bool,
@@ -192,7 +193,7 @@ pub struct ThreadedExecution<T, U: Output, X, Z> {
     example_check: Option<Example<U>>,
 }
 
-impl<T: 'static, U: Output + 'static, X: DayArguments + 'static, Z: Monitor + 'static> Execution
+impl<T: 'static, U: Output + 'static, X: DayArguments + VersionableConfig + 'static, Z: Monitor + 'static> Execution
     for ThreadedExecution<T, U, X, Z>
 {
     fn show_progress(&self) -> String {
@@ -216,7 +217,7 @@ impl<T: 'static, U: Output + 'static, X: DayArguments + 'static, Z: Monitor + 's
     }
 }
 
-impl<T: 'static, U: Output + 'static, X: DayArguments + 'static, Z: Monitor + 'static>
+impl<T: 'static, U: Output + 'static, X: DayArguments + VersionableConfig + 'static, Z: Monitor + 'static>
     ThreadedExecution<T, U, X, Z>
 {
     pub fn new(
@@ -298,41 +299,85 @@ pub trait DayArguments: Clone + Debug + Default + Parser + Send + Sync {
 impl<U> DayArguments for U where U: Clone + Debug + Default + Parser + Send + Sync {}
 
 #[derive(Default, Debug, Clone)]
-pub struct RunParams<T> {
+pub struct RunParams<T: VersionableConfig> {
     pub is_example: bool,
     pub user_params: T,
 }
 
-impl<T> RunParams<T> {
+impl<T: VersionableConfig> RunParams<T> {
     pub fn set_is_example(&mut self, is_example: bool) {
         self.is_example = is_example
     }
 
-    pub fn generate_options(part_1: bool) -> Vec<RunParams<T>> {
-        T::options()
+    pub fn generate_options(part_1: bool, is_example: bool) -> BTreeMap<String, RunParams<T>> {
+        T::options(part_1).into_iter().map(|o| (o.0, {
+            RunParams {
+                user_params: o.1.clone(),
+                is_example,
+            }
+        })).collect()
     }
+}
+
+pub trait VersionableConfig: Clone + Debug {
+    fn options(is_part_1: bool) -> BTreeMap<String, Self>;
 }
 
 /// This trait allows solutions to provide different alternatives for how to calculate the answer
 /// and for the runner to iterate through them to show the differences (e.g. in performance)
-pub trait VersionEnum: Clone + Debug + Display + Default + Send + Sync + ValueEnum {}
-impl<T> VersionEnum for T where T: Clone + Debug + Display + Default + Send + Sync + ValueEnum {}
+pub trait VersionEnum: Clone + Debug + Display + Default + Send + Sync + ValueEnum + strum::IntoEnumIterator {}
+impl<T> VersionEnum for T where T: Clone + Debug + Display + Default + Send + Sync + ValueEnum + strum::IntoEnumIterator {}
 
-pub trait VersionedUserParams<Part1Enum, Part2Enum> {}
+//pub trait VersionedUserParams<Part1Enum, Part2Enum> {}
 
 #[derive(Clone, Debug, Default, Parser)]
 pub struct FooVersionUserParams<Part1Enum: VersionEnum + 'static, Part2Enum: VersionEnum + 'static>
 {
     #[arg(long, value_enum, default_value_t)]
-    part_1_versions: Part1Enum,
+    pub part_1_versions: Part1Enum,
     #[arg(long, value_enum, default_value_t)]
-    part_2_versions: Part2Enum,
+    pub part_2_versions: Part2Enum,
     //#[clap(skip)]
     //config: EmptyEnum,
 }
 
+impl<Part1Enum: VersionEnum + 'static, Part2Enum: VersionEnum + 'static> VersionableConfig
+    for FooVersionUserParams<Part1Enum, Part2Enum>
+{
+    fn options(is_part_1: bool) -> BTreeMap<String, FooVersionUserParams<Part1Enum, Part2Enum>> {
+        let mut configs = BTreeMap::new();
+        if is_part_1 {
+
+            for e in Part1Enum::iter() {
+                let name = e.to_string();
+                let conf = FooVersionUserParams {
+                    part_1_versions: e,
+                    part_2_versions: Default::default(),
+                };
+                configs.insert(name, conf);
+            }
+        } else {
+            for e in Part2Enum::iter() {
+                let name = e.to_string();
+                let conf = FooVersionUserParams {
+                    part_1_versions: Default::default(),
+                    part_2_versions: e,
+                };
+                configs.insert(name, conf);
+            }
+        }
+            configs
+    }
+}
+
 #[derive(Parser, Clone, Debug, Default)]
 pub struct EmptyUserParams {}
+
+impl VersionableConfig for EmptyUserParams {
+    fn options(is_part_1: bool) -> BTreeMap<String, EmptyUserParams> {
+        vec![("Empty".to_string(), EmptyUserParams {})].into_iter().collect()
+    }
+}
 
 impl FromStr for EmptyUserParams {
     type Err = ();
@@ -342,7 +387,7 @@ impl FromStr for EmptyUserParams {
     }
 }
 
-#[derive(Clone, Debug, Default, ValueEnum)]
+#[derive(Clone, Debug, Default, ValueEnum, strum::EnumIter)]
 pub enum EmptyEnum {
     #[default]
     None,

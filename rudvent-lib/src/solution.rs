@@ -5,12 +5,14 @@ use crate::cli::App;
 use crate::printer::Printer;
 use crate::solution::execution::{
     ExecutionResult, Monitor, RuntimeMonitor, ThreadExecutionResult, ThreadedExecution,
+    VersionableConfig,
 };
 use crate::types::Output;
 use chrono::Utc;
 use color_eyre::eyre::eyre;
 use color_eyre::owo_colors::OwoColorize;
 use execution::{DayArguments, Example, Execution, RunParams};
+use std::collections::BTreeMap;
 use std::fmt::Debug;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -32,6 +34,14 @@ use std::time::Instant;
 
 pub trait SolutionBuilder {
     fn build(&self, app: &App, day: u8, cli_params: Vec<String>) -> Box<dyn Solution>;
+    fn build_for_compare(
+        &self,
+        app: &App,
+        day: u8,
+        cli_parms: Vec<String>,
+        is_part_1: bool,
+        is_example: bool,
+    ) -> BTreeMap<String, Box<dyn Solution>>;
 }
 
 impl<
@@ -39,7 +49,7 @@ impl<
     U: Output + 'static,
     V: 'static,
     W: Output + 'static,
-    X: DayArguments + 'static,
+    X: DayArguments + VersionableConfig + 'static,
     Z: Monitor + 'static,
 > SolutionBuilder for StructSolutionBuilder<T, U, V, W, X, Z>
 {
@@ -74,7 +84,8 @@ impl<
         day: u8,
         cli_params: Vec<String>,
         is_part_1: bool,
-    ) -> Vec<Box<dyn Solution>> {
+        is_example: bool,
+    ) -> BTreeMap<String, Box<dyn Solution>> {
         let day_data = DayData::new(
             app.year,
             day,
@@ -82,10 +93,29 @@ impl<
             app.data_directory.clone(),
             app.auth_token.clone(),
         );
+        let opts = RunParams::generate_options(is_part_1, is_example);
+        opts.into_iter()
+            .map(|o| {
+                (
+                    o.0,
+                    Box::new(StructSolution {
+                        prepare_part_1: self.prepare_part_1,
+                        calc_part_1: self.calc_part_1,
+                        prepare_part_2: self.prepare_part_2,
+                        calc_part_2: self.calc_part_2,
+                        example_part_1: self.example_part_1.clone(),
+                        example_part_2: self.example_part_2.clone(),
+                        day_data: day_data.clone(),
+                        day_args: o.1.clone(),
+                    }) as Box<dyn Solution>,
+                )
+            })
+            //.collect::<Vec<Box<dyn Solution>>>()
+            .collect()
     }
 }
 
-pub struct StructSolutionBuilder<T, U, V, W, X, Z> {
+pub struct StructSolutionBuilder<T, U, V, W, X: VersionableConfig, Z> {
     pub prepare_part_1: fn(String) -> T,
     pub calc_part_1: fn(T, &RunParams<X>, Arc<Mutex<RuntimeMonitor<Z>>>) -> U,
     pub prepare_part_2: fn(String) -> V,
@@ -94,7 +124,9 @@ pub struct StructSolutionBuilder<T, U, V, W, X, Z> {
     pub example_part_2: Example<W>,
 }
 
-impl<T, U: Output, V, W: Output, X: DayArguments, Z> StructSolutionBuilder<T, U, V, W, X, Z> {
+impl<T, U: Output, V, W: Output, X: DayArguments + VersionableConfig, Z>
+    StructSolutionBuilder<T, U, V, W, X, Z>
+{
     pub fn new(
         prepare_part_1: fn(String) -> T,
         calc_part_1: fn(T, &RunParams<X>, Arc<Mutex<RuntimeMonitor<Z>>>) -> U,
@@ -114,7 +146,7 @@ impl<T, U: Output, V, W: Output, X: DayArguments, Z> StructSolutionBuilder<T, U,
     }
 }
 
-pub struct StructSolution<T, U, V, W, X, Z> {
+pub struct StructSolution<T, U, V, W, X: VersionableConfig, Z> {
     pub prepare_part_1: fn(String) -> T,
     pub calc_part_1: fn(T, &RunParams<X>, Arc<Mutex<RuntimeMonitor<Z>>>) -> U,
     pub prepare_part_2: fn(String) -> V,
@@ -132,7 +164,7 @@ impl<
     U: Output + 'static,
     V: 'static,
     W: Output + 'static,
-    X: DayArguments + 'static,
+    X: DayArguments + VersionableConfig + 'static,
     Z: Monitor + 'static,
 > StructSolution<T, U, V, W, X, Z>
 {
@@ -239,7 +271,7 @@ impl<
     U: Output + 'static,
     V: 'static,
     W: Output + 'static,
-    X: DayArguments + 'static,
+    X: DayArguments + VersionableConfig + 'static,
     Z: Monitor + 'static,
 > Solution for StructSolution<T, U, V, W, X, Z>
 {
