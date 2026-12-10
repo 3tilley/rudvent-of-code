@@ -177,16 +177,15 @@ impl SolveInstructions<'_> {
         }
 
         for (name, res) in solutions {
-            self.app.printer.print_or_info(&format!("{}", name));
+            let ans = res.result().unwrap();
+            self.app
+                .printer
+                .print_or_info(&format!("{} - {}", name, ans));
             let human_total = HumanTime::from(res.runtime_info().total_duration);
             let human_calculation = HumanTime::from(res.runtime_info().calculation_duration);
             let tick = {
                 if let Some(ref prev) = previous_answer {
-                    if prev == &res.result().unwrap() {
-                        "✅ "
-                    } else {
-                        "❌ "
-                    }
+                    if prev == &ans { "✅ " } else { "❌ " }
                 } else {
                     ""
                 }

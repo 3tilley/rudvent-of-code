@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 type InputPart1 = Vec<u64>;
 type OutputPart1 = usize;
 type InputPart2 = InputPart1;
-type OutputPart2 = usize;
+type OutputPart2 = OutputPart1;
 
 // These constants hold the answer for the examples, they are used to test your code
 const EXAMPLE_1_ANS: OutputPart1 = 0;
@@ -32,7 +32,7 @@ pub fn part_1(
     input: InputPart1,
     _run_parameter: &RunParams<UserParams>,
     _monitor: Arc<Mutex<RuntimeMonitor<EmptyUserMonitor>>>,
-) -> OutputPart1 {
+) -> OutputPart2 {
     todo!("Implement part 1")
 }
 
@@ -42,10 +42,10 @@ pub fn prepare_2(input: String) -> InputPart2 {
 }
 
 pub fn part_2(
-    input: InputPart1,
+    input: InputPart2,
     _run_parameter: &RunParams<UserParams>,
     _monitor: Arc<Mutex<RuntimeMonitor<EmptyUserMonitor>>>,
-) -> OutputPart1 {
+) -> OutputPart2 {
     todo!("Implement part 2")
 }
 

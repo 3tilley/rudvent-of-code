@@ -86,10 +86,19 @@ impl<I: Index<I, O>, T, O> SparseArray<I, T, O> {
             Some(self.data.get(index).unwrap_or(&self.default))
         }
     }
+
+    pub fn pop(&mut self) -> Option<(I, T)> {
+        let next_key = self.data.iter().next();
+        if let Some(n) = next_key {
+            let k = n.0.clone();
+            return self.data.remove_entry(&k);
+        } else {
+            return None;
+        }
+    }
 }
 
 impl<T> SparseArray<(usize, usize), T, (isize, isize)> {
-
     pub fn from_newline_delimited(
         s: &str,
         mut mapping_func: impl FnMut((usize, usize, char)) -> Option<T> + Copy,
@@ -99,14 +108,16 @@ impl<T> SparseArray<(usize, usize), T, (isize, isize)> {
             .lines()
             .enumerate()
             .map(|(row, line)| {
-                line.chars()
-                    .enumerate()
-                    .filter_map(move |(col, c)| mapping_func((row, col, c)).map(|o| ((row, col), o)))
+                line.chars().enumerate().filter_map(move |(col, c)| {
+                    mapping_func((row, col, c)).map(|o| ((row, col), o))
+                })
             })
-            .flatten().collect::<Vec<((usize, usize), T)>>();
+            .flatten()
+            .collect::<Vec<((usize, usize), T)>>();
         let max_row = v.iter().max_by_key(|item| item.0.0).unwrap().0.0;
         let max_col = v.iter().max_by_key(|item| item.0.1).unwrap().0.1;
-        Self::new(v, Some((max_row, max_col)), default).map_err(|_| "Couldn't construct".to_string())
+        Self::new(v, Some((max_row, max_col)), default)
+            .map_err(|_| "Couldn't construct".to_string())
     }
 }
 
